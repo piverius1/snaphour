@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
+import { signOut } from "firebase/auth";
 import React from "react";
 import {
   Alert,
@@ -15,23 +16,24 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AvatarCircle } from "@/components/AvatarCircle";
 import { Colors } from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
+import { auth } from "@/lib/firebase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { currentUser, groups, snaps } = useApp();
+  const { currentUser, groups } = useApp();
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
-  const totalSnaps = snaps.filter((s) => s.userId === currentUser?.id).length;
 
   function handleSignOut() {
-    Alert.alert("Sign Out", "This will clear all your local data.", [
+    Alert.alert("Sign Out", "This will sign you out and clear your local data.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
           await AsyncStorage.clear();
+          await signOut(auth);
           router.replace("/onboarding");
         },
       },
@@ -68,43 +70,8 @@ export default function ProfileScreen() {
               <Text style={styles.statNum}>{groups.length}</Text>
               <Text style={styles.statLabel}>Groups</Text>
             </View>
-            <View style={styles.statDivider} />
-            <View style={styles.stat}>
-              <Text style={styles.statNum}>{totalSnaps}</Text>
-              <Text style={styles.statLabel}>Snaps</Text>
-            </View>
           </View>
         </LinearGradient>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Notifications</Text>
-        <View style={styles.settingCard}>
-          <View style={styles.settingRow}>
-            <Feather name="bell" size={18} color={Colors.primary} />
-            <View style={styles.settingText}>
-              <Text style={styles.settingLabel}>Hourly Reminders</Text>
-              <Text style={styles.settingDesc}>Get reminded to snap each hour</Text>
-            </View>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>iOS</Text>
-            </View>
-          </View>
-          <View style={styles.separator} />
-          <View style={styles.settingRow}>
-            <Feather name="users" size={18} color={Colors.secondary} />
-            <View style={styles.settingText}>
-              <Text style={styles.settingLabel}>Friend Activity</Text>
-              <Text style={styles.settingDesc}>When friends post a new snap</Text>
-            </View>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>iOS</Text>
-            </View>
-          </View>
-        </View>
-        <Text style={styles.notifNote}>
-          Full push notifications are available when you install the app on your device via Expo Go or the App Store.
-        </Text>
       </View>
 
       <View style={styles.section}>
@@ -117,11 +84,23 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.settingValue}>1.0.0</Text>
           </View>
+          <View style={styles.separator} />
+          <View style={styles.settingRow}>
+            <Feather name="shield" size={18} color={Colors.textSecondary} />
+            <View style={styles.settingText}>
+              <Text style={styles.settingLabel}>Authentication</Text>
+              <Text style={styles.settingDesc}>Anonymous via Firebase</Text>
+            </View>
+          </View>
         </View>
       </View>
 
       <View style={[styles.section, { marginTop: 8 }]}>
-        <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={styles.signOutBtn}
+          onPress={handleSignOut}
+          activeOpacity={0.8}
+        >
           <Feather name="log-out" size={18} color={Colors.error} />
           <Text style={styles.signOutText}>Sign Out & Clear Data</Text>
         </TouchableOpacity>
@@ -161,43 +140,18 @@ const styles = StyleSheet.create({
     borderColor: Colors.surfaceBorder,
     marginBottom: 20,
   },
-  profileCardGrad: {
-    padding: 24,
-    alignItems: "center",
-    gap: 6,
-  },
+  profileCardGrad: { padding: 24, alignItems: "center", gap: 6 },
   profileName: {
     color: Colors.text,
     fontSize: 22,
     fontWeight: "700" as const,
     marginTop: 8,
   },
-  profileUsername: {
-    color: Colors.textSecondary,
-    fontSize: 15,
-  },
-  statsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 16,
-    gap: 0,
-  },
+  profileUsername: { color: Colors.textSecondary, fontSize: 15 },
+  statsRow: { flexDirection: "row", alignItems: "center", marginTop: 16 },
   stat: { alignItems: "center", width: 90 },
-  statNum: {
-    color: Colors.text,
-    fontSize: 26,
-    fontWeight: "700" as const,
-  },
-  statLabel: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: Colors.surfaceBorder,
-  },
+  statNum: { color: Colors.text, fontSize: 26, fontWeight: "700" as const },
+  statLabel: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
   section: { marginHorizontal: 16, marginBottom: 16 },
   sectionTitle: {
     color: Colors.textMuted,
@@ -221,43 +175,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   settingText: { flex: 1 },
-  settingLabel: {
-    color: Colors.text,
-    fontSize: 15,
-    fontWeight: "500" as const,
-  },
-  settingDesc: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginTop: 1,
-  },
-  settingValue: {
-    color: Colors.textMuted,
-    fontSize: 14,
-  },
+  settingLabel: { color: Colors.text, fontSize: 15, fontWeight: "500" as const },
+  settingDesc: { color: Colors.textMuted, fontSize: 12, marginTop: 1 },
+  settingValue: { color: Colors.textMuted, fontSize: 14 },
   separator: {
     height: 1,
     backgroundColor: Colors.surfaceBorder,
     marginLeft: 44,
-  },
-  badge: {
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-  },
-  badgeText: {
-    color: Colors.textMuted,
-    fontSize: 10,
-    fontWeight: "600" as const,
-  },
-  notifNote: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginTop: 8,
-    lineHeight: 18,
   },
   signOutBtn: {
     flexDirection: "row",
@@ -269,9 +193,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(239,68,68,0.2)",
   },
-  signOutText: {
-    color: Colors.error,
-    fontSize: 15,
-    fontWeight: "600" as const,
-  },
+  signOutText: { color: Colors.error, fontSize: 15, fontWeight: "600" as const },
 });
