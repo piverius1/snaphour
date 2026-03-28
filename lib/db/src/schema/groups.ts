@@ -11,7 +11,9 @@ export const groupsTable = pgTable("groups", {
 });
 
 export const groupMembersTable = pgTable("group_members", {
-  groupId: text("group_id").notNull().references(() => groupsTable.id, { onDelete: "cascade" }),
+  groupId: text("group_id")
+    .notNull()
+    .references(() => groupsTable.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull(),
   name: text("name").notNull(),
   username: text("username").notNull(),
@@ -20,7 +22,9 @@ export const groupMembersTable = pgTable("group_members", {
 
 export const snapsTable = pgTable("snaps", {
   id: text("id").primaryKey(),
-  groupId: text("group_id").notNull().references(() => groupsTable.id, { onDelete: "cascade" }),
+  groupId: text("group_id")
+    .notNull()
+    .references(() => groupsTable.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull(),
   userName: text("user_name").notNull(),
   imageData: text("image_data").notNull(),
@@ -30,7 +34,9 @@ export const snapsTable = pgTable("snaps", {
 });
 
 export const insertGroupSchema = createInsertSchema(groupsTable);
+export const insertSnapSchema = createInsertSchema(snapsTable);
+
 export type Group = typeof groupsTable.$inferSelect;
 export type GroupMember = typeof groupMembersTable.$inferSelect;
 export type Snap = typeof snapsTable.$inferSelect;
-export type InsertSnap = z.infer<typeof createInsertSchema(snapsTable)>;
+export type InsertSnap = z.infer<typeof insertSnapSchema>;

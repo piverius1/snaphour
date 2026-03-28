@@ -1,34 +1,36 @@
 import { Feather } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as FileSystem from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
   Platform,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
-  KeyboardAvoidingView,
-  Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GradientButton } from "@/components/GradientButton";
 import { Colors } from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
-import { GradientButton } from "@/components/GradientButton";
 
 export default function CameraScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const insets = useSafeAreaInsets();
-  const { addSnap } = useApp();
+  const { postSnap } = useApp();
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<"front" | "back">("back");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const cameraRef = useRef<CameraView>(null);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
@@ -38,26 +40,39 @@ export default function CameraScreen() {
     if (Platform.OS !== "web") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     }
-    const photo = await cameraRef.current.takePictureAsync({ quality: 0.8 });
+    const photo = await cameraRef.current.takePictureAsync({ quality: 0.6 });
     if (photo?.uri) setPhotoUri(photo.uri);
   }
 
   async function handleShare() {
     if (!photoUri) return;
     setSubmitting(true);
-    if (Platform.OS !== "web") {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setError("");
+    try {
+      // Convert local file URI to base64
+      const base64 = await FileSystem.readAsStringAsync(photoUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      await postSnap(groupId, base64, caption.trim() || undefined);
+      router.back();
+    } catch (e: any) {
+      setError(e?.message ?? "Failed to share. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-    addSnap(groupId, photoUri, caption.trim() || undefined);
-    setSubmitting(false);
-    router.back();
   }
 
   if (Platform.OS === "web") {
     return (
       <View style={[styles.screen, { paddingTop: topPad }]}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.closeBtn}
+          >
             <Feather name="x" size={22} color={Colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Camera</Text>
@@ -67,9 +82,14 @@ export default function CameraScreen() {
           <Feather name="camera-off" size={48} color={Colors.textMuted} />
           <Text style={styles.noCameraTitle}>Camera not available</Text>
           <Text style={styles.noCameraText}>
-            Camera is only available on mobile devices. Open this app in Expo Go on your phone to use the camera.
+            Open this app in Expo Go on your phone to use the camera and share
+            snaps with your group.
           </Text>
-          <GradientButton title="Go Back" onPress={() => router.back()} style={{ marginTop: 24 }} />
+          <GradientButton
+            title="Go Back"
+            onPress={() => router.back()}
+            style={{ marginTop: 24 }}
+          />
         </View>
       </View>
     );
@@ -85,18 +105,28 @@ export default function CameraScreen() {
 
   if (!permission.granted) {
     return (
-      <View style={[styles.screen, styles.permissionScreen, { paddingTop: topPad }]}>
+      <View
+        style={[
+          styles.screen,
+          styles.permissionScreen,
+          { paddingTop: topPad },
+        ]}
+      >
         <Feather name="camera" size={56} color={Colors.primary} />
         <Text style={styles.permissionTitle}>Camera Access</Text>
         <Text style={styles.permissionText}>
-          HourSnap needs camera access to take and share hourly photos with your group.
+          HourSnap needs camera access to take and share hourly photos with your
+          group.
         </Text>
         <GradientButton
           title="Allow Camera"
           onPress={requestPermission}
           style={{ marginTop: 24 }}
         />
-        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ marginTop: 12 }}
+        >
           <Text style={styles.cancelLink}>Not now</Text>
         </TouchableOpacity>
       </View>
@@ -109,9 +139,13 @@ export default function CameraScreen() {
         style={styles.screen}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <Image source={{ uri: photoUri }} style={styles.previewImage} resizeMode="cover" />
+        <Image
+          source={{ uri: photoUri }}
+          style={styles.previewImage}
+          resizeMode="cover"
+        />
         <LinearGradient
-          colors={["transparent", "rgba(0,0,0,0.85)"]}
+          colors={["transparent", "rgba(0,0,0,0.88)"]}
           style={styles.previewOverlay}
         >
           <View style={[styles.previewActions, { paddingBottom: insets.bottom + 20 }]}>
@@ -124,9 +158,13 @@ export default function CameraScreen() {
               maxLength={200}
               multiline
             />
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
             <View style={styles.previewButtons}>
               <TouchableOpacity
-                onPress={() => setPhotoUri(null)}
+                onPress={() => {
+                  setPhotoUri(null);
+                  setError("");
+                }}
                 style={styles.retakeBtn}
               >
                 <Feather name="rotate-ccw" size={18} color={Colors.text} />
@@ -149,7 +187,10 @@ export default function CameraScreen() {
     <View style={styles.screen}>
       <CameraView ref={cameraRef} style={styles.camera} facing={facing}>
         <View style={[styles.cameraHeader, { paddingTop: topPad + 8 }]}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.camCloseBtn}
+          >
             <Feather name="x" size={22} color={Colors.white} />
           </TouchableOpacity>
           <Text style={styles.cameraHeaderTitle}>Snap Your Hour</Text>
@@ -161,8 +202,17 @@ export default function CameraScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={[styles.cameraFooter, { paddingBottom: insets.bottom + 24 }]}>
-          <TouchableOpacity onPress={takePicture} style={styles.shutterBtn} activeOpacity={0.85}>
+        <View
+          style={[
+            styles.cameraFooter,
+            { paddingBottom: insets.bottom + 24 },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={takePicture}
+            style={styles.shutterBtn}
+            activeOpacity={0.85}
+          >
             <View style={styles.shutterRing}>
               <LinearGradient
                 colors={[Colors.gradientStart, Colors.gradientEnd]}
@@ -215,6 +265,14 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "600" as const,
   },
+  camCloseBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   flipBtn: {
     width: 38,
     height: 38,
@@ -245,17 +303,12 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 32,
   },
-  previewImage: {
-    ...StyleSheet.absoluteFillObject,
-  },
+  previewImage: { ...StyleSheet.absoluteFillObject },
   previewOverlay: {
     ...StyleSheet.absoluteFillObject,
     justifyContent: "flex-end",
   },
-  previewActions: {
-    padding: 20,
-    gap: 12,
-  },
+  previewActions: { padding: 20, gap: 12 },
   captionInput: {
     backgroundColor: "rgba(255,255,255,0.15)",
     borderRadius: 12,
@@ -266,11 +319,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
   },
-  previewButtons: {
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "center",
-  },
+  errorText: { color: Colors.error, fontSize: 13 },
+  previewButtons: { flexDirection: "row", gap: 12, alignItems: "center" },
   retakeBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -282,11 +332,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
   },
-  retakeBtnText: {
-    color: Colors.text,
-    fontSize: 15,
-    fontWeight: "600" as const,
-  },
+  retakeBtnText: { color: Colors.text, fontSize: 15, fontWeight: "600" as const },
   noCameraContainer: {
     flex: 1,
     alignItems: "center",
@@ -324,8 +370,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 22,
   },
-  cancelLink: {
-    color: Colors.textMuted,
-    fontSize: 15,
-  },
+  cancelLink: { color: Colors.textMuted, fontSize: 15 },
 });
