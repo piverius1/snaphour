@@ -6,7 +6,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -15,30 +15,38 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppProvider, useApp } from "@/context/AppContext";
-import { router } from "expo-router";
 
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
 function RootLayoutNav() {
-  const { currentUser, isLoading } = useApp();
+  const { hasProfile, isLoading } = useApp();
 
   useEffect(() => {
     if (!isLoading) {
-      if (!currentUser) {
+      if (!hasProfile) {
         router.replace("/onboarding");
       }
     }
-  }, [currentUser, isLoading]);
+  }, [hasProfile, isLoading]);
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-      <Stack.Screen name="new-group" options={{ headerShown: false, presentation: "modal" }} />
+      <Stack.Screen
+        name="onboarding"
+        options={{ headerShown: false, gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="new-group"
+        options={{ headerShown: false, presentation: "modal" }}
+      />
       <Stack.Screen name="group/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="camera" options={{ headerShown: false, presentation: "fullScreenModal" }} />
+      <Stack.Screen
+        name="camera"
+        options={{ headerShown: false, presentation: "fullScreenModal" }}
+      />
       <Stack.Screen name="profile" options={{ headerShown: false }} />
     </Stack>
   );
