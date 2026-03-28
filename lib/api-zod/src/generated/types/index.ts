@@ -6,4 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./createGroupBody";
+export * from "./createSnapBody";
+export * from "./errorResponse";
+export * from "./group";
 export * from "./healthStatus";
+export * from "./joinGroupBody";
+export * from "./member";
+export * from "./snap";

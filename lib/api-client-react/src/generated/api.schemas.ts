@@ -8,3 +8,55 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  username: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  code: string;
+  members: Member[];
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface Snap {
+  id: string;
+  groupId: string;
+  userId: string;
+  userName: string;
+  imageData: string;
+  caption?: string;
+  hour: number;
+  createdAt: string;
+}
+
+export interface CreateGroupBody {
+  name: string;
+  userId: string;
+  userName: string;
+  username: string;
+}
+
+export interface JoinGroupBody {
+  code: string;
+  userId: string;
+  userName: string;
+  username: string;
+}
+
+export interface CreateSnapBody {
+  userId: string;
+  userName: string;
+  imageData: string;
+  caption?: string;
+  hour: number;
+}

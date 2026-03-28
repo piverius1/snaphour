@@ -5,18 +5,29 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  CreateGroupBody,
+  CreateSnapBody,
+  ErrorResponse,
+  Group,
+  HealthStatus,
+  JoinGroupBody,
+  Snap,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +110,521 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Create a group
+ */
+export const getCreateGroupUrl = () => {
+  return `/api/groups`;
+};
+
+export const createGroup = async (
+  createGroupBody: CreateGroupBody,
+  options?: RequestInit,
+): Promise<Group> => {
+  return customFetch<Group>(getCreateGroupUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createGroupBody),
+  });
+};
+
+export const getCreateGroupMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroup>>,
+    TError,
+    { data: BodyType<CreateGroupBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createGroup>>,
+  TError,
+  { data: BodyType<CreateGroupBody> },
+  TContext
+> => {
+  const mutationKey = ["createGroup"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createGroup>>,
+    { data: BodyType<CreateGroupBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createGroup(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateGroupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createGroup>>
+>;
+export type CreateGroupMutationBody = BodyType<CreateGroupBody>;
+export type CreateGroupMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a group
+ */
+export const useCreateGroup = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroup>>,
+    TError,
+    { data: BodyType<CreateGroupBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createGroup>>,
+  TError,
+  { data: BodyType<CreateGroupBody> },
+  TContext
+> => {
+  return useMutation(getCreateGroupMutationOptions(options));
+};
+
+/**
+ * @summary Join a group by code
+ */
+export const getJoinGroupUrl = () => {
+  return `/api/groups/join`;
+};
+
+export const joinGroup = async (
+  joinGroupBody: JoinGroupBody,
+  options?: RequestInit,
+): Promise<Group> => {
+  return customFetch<Group>(getJoinGroupUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(joinGroupBody),
+  });
+};
+
+export const getJoinGroupMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof joinGroup>>,
+    TError,
+    { data: BodyType<JoinGroupBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof joinGroup>>,
+  TError,
+  { data: BodyType<JoinGroupBody> },
+  TContext
+> => {
+  const mutationKey = ["joinGroup"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof joinGroup>>,
+    { data: BodyType<JoinGroupBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return joinGroup(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type JoinGroupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof joinGroup>>
+>;
+export type JoinGroupMutationBody = BodyType<JoinGroupBody>;
+export type JoinGroupMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Join a group by code
+ */
+export const useJoinGroup = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof joinGroup>>,
+    TError,
+    { data: BodyType<JoinGroupBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof joinGroup>>,
+  TError,
+  { data: BodyType<JoinGroupBody> },
+  TContext
+> => {
+  return useMutation(getJoinGroupMutationOptions(options));
+};
+
+/**
+ * @summary Get group details
+ */
+export const getGetGroupUrl = (id: string) => {
+  return `/api/groups/${id}`;
+};
+
+export const getGroup = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Group> => {
+  return customFetch<Group>(getGetGroupUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGroupQueryKey = (id: string) => {
+  return [`/api/groups/${id}`] as const;
+};
+
+export const getGetGroupQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGroup>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroup>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGroupQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGroup>>> = ({
+    signal,
+  }) => getGroup(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getGroup>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetGroupQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGroup>>
+>;
+export type GetGroupQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get group details
+ */
+
+export function useGetGroup<
+  TData = Awaited<ReturnType<typeof getGroup>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroup>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGroupQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get all groups for a user
+ */
+export const getGetUserGroupsUrl = (userId: string) => {
+  return `/api/groups/user/${userId}`;
+};
+
+export const getUserGroups = async (
+  userId: string,
+  options?: RequestInit,
+): Promise<Group[]> => {
+  return customFetch<Group[]>(getGetUserGroupsUrl(userId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetUserGroupsQueryKey = (userId: string) => {
+  return [`/api/groups/user/${userId}`] as const;
+};
+
+export const getGetUserGroupsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUserGroups>>,
+  TError = ErrorType<unknown>,
+>(
+  userId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUserGroups>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetUserGroupsQueryKey(userId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getUserGroups>>> = ({
+    signal,
+  }) => getUserGroups(userId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!userId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getUserGroups>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetUserGroupsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUserGroups>>
+>;
+export type GetUserGroupsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get all groups for a user
+ */
+
+export function useGetUserGroups<
+  TData = Awaited<ReturnType<typeof getUserGroups>>,
+  TError = ErrorType<unknown>,
+>(
+  userId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUserGroups>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUserGroupsQueryOptions(userId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get snaps for a group
+ */
+export const getGetGroupSnapsUrl = (id: string) => {
+  return `/api/groups/${id}/snaps`;
+};
+
+export const getGroupSnaps = async (
+  id: string,
+  options?: RequestInit,
+): Promise<Snap[]> => {
+  return customFetch<Snap[]>(getGetGroupSnapsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGroupSnapsQueryKey = (id: string) => {
+  return [`/api/groups/${id}/snaps`] as const;
+};
+
+export const getGetGroupSnapsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGroupSnaps>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroupSnaps>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGroupSnapsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGroupSnaps>>> = ({
+    signal,
+  }) => getGroupSnaps(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGroupSnaps>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGroupSnapsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGroupSnaps>>
+>;
+export type GetGroupSnapsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get snaps for a group
+ */
+
+export function useGetGroupSnaps<
+  TData = Awaited<ReturnType<typeof getGroupSnaps>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroupSnaps>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGroupSnapsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Post a snap to a group
+ */
+export const getPostSnapUrl = (id: string) => {
+  return `/api/groups/${id}/snaps`;
+};
+
+export const postSnap = async (
+  id: string,
+  createSnapBody: CreateSnapBody,
+  options?: RequestInit,
+): Promise<Snap> => {
+  return customFetch<Snap>(getPostSnapUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createSnapBody),
+  });
+};
+
+export const getPostSnapMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postSnap>>,
+    TError,
+    { id: string; data: BodyType<CreateSnapBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof postSnap>>,
+  TError,
+  { id: string; data: BodyType<CreateSnapBody> },
+  TContext
+> => {
+  const mutationKey = ["postSnap"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof postSnap>>,
+    { id: string; data: BodyType<CreateSnapBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return postSnap(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PostSnapMutationResult = NonNullable<
+  Awaited<ReturnType<typeof postSnap>>
+>;
+export type PostSnapMutationBody = BodyType<CreateSnapBody>;
+export type PostSnapMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Post a snap to a group
+ */
+export const usePostSnap = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postSnap>>,
+    TError,
+    { id: string; data: BodyType<CreateSnapBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof postSnap>>,
+  TError,
+  { id: string; data: BodyType<CreateSnapBody> },
+  TContext
+> => {
+  return useMutation(getPostSnapMutationOptions(options));
+};
