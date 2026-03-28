@@ -48,6 +48,23 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 - `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
 - `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
 
+## Artifacts
+
+### `artifacts/mobile` (`@workspace/mobile`)
+
+**HourSnap** — Expo mobile app for sharing hourly photos with friend groups.
+
+- Onboarding flow: name + username setup, stored in AsyncStorage
+- Groups: create (with auto-generated 6-char code) or join by code
+- Hourly feed: scroll-based feed of snaps per group
+- Hour timeline: visual 24-hour bar showing who snapped each hour
+- Camera: full-screen camera with caption support (expo-camera ~15.0.0)
+- Push notification setup (native only via Expo Go / production build)
+- Theme: dark mode, orange-to-purple gradient, Inter font
+- State: React Context + AsyncStorage for persistence, no backend required
+
+Key dependencies: expo-linear-gradient, expo-camera, expo-crypto, @react-native-async-storage/async-storage
+
 ## Packages
 
 ### `artifacts/api-server` (`@workspace/api-server`)
