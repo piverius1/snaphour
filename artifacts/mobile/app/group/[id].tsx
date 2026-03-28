@@ -2,12 +2,13 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Platform,
-  ScrollView,
+  RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -23,34 +24,55 @@ import { AvatarCircle } from "@/components/AvatarCircle";
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { groups, currentUser, getGroupSnaps, getHourlySnaps, hasSnappedThisHour, leaveGroup } = useApp();
+  const { groups, leaveGroup, refreshGroups, getGroupSnaps, hasSnappedThisHour } = useApp();
+
+  const [snaps, setSnaps] = useState<HourSnap[]>([]);
+  const [loadingSnaps, setLoadingSnaps] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
 
   const group = groups.find((g) => g.id === id);
   const currentHour = new Date().getHours();
 
+  const loadSnaps = useCallback(async () => {
+    const data = await getGroupSnaps(id);
+    setSnaps(data);
+    setLoadingSnaps(false);
+  }, [id, getGroupSnaps]);
+
+  useEffect(() => {
+    loadSnaps();
+    refreshGroups();
+  }, []);
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all([loadSnaps(), refreshGroups()]);
+    setRefreshing(false);
+  }, [loadSnaps, refreshGroups]);
+
   if (!group) {
     return (
       <View style={styles.notFound}>
-        <Text style={styles.notFoundText}>Group not found</Text>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.backLink}>Go back</Text>
-        </TouchableOpacity>
+        <ActivityIndicator color={Colors.primary} />
       </View>
     );
   }
 
-  const allSnaps = getGroupSnaps(id);
-  const todaySnaps = getHourlySnaps(id);
-  const snapped = hasSnappedThisHour(id);
-
+  const snapped = hasSnappedThisHour(id, snaps);
+  const todaySnaps = snaps.filter(
+    (s) => new Date(s.createdAt).toDateString() === new Date().toDateString()
+  );
   const displayedSnaps =
     selectedHour !== null
-      ? allSnaps.filter((s) => s.hour === selectedHour)
-      : allSnaps;
+      ? snaps.filter((s) => s.hour === selectedHour)
+      : [...snaps].sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
 
   function handleLeave() {
-    Alert.alert("Leave Group", `Leave "${group!.name}"? You won't see new snaps.`, [
+    Alert.alert("Leave Group", `Leave "${group!.name}"?`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Leave",
@@ -71,19 +93,13 @@ export default function GroupScreen() {
   }
 
   function renderSnap({ item }: { item: HourSnap }) {
-    const user = group!.members.find((m) => m.id === item.userId);
-    return <SnapCard snap={item} user={user} />;
+    return <SnapCard snap={item} />;
   }
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   return (
     <View style={styles.screen}>
-      <LinearGradient
-        colors={[Colors.background, Colors.background]}
-        style={StyleSheet.absoluteFill}
-      />
-
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Feather name="arrow-left" size={22} color={Colors.text} />
@@ -100,19 +116,30 @@ export default function GroupScreen() {
       </View>
 
       <View style={styles.codeRow}>
-        <Text style={styles.codeLabel}>Group code:</Text>
+        <Text style={styles.codeLabel}>Invite code:</Text>
         <View style={styles.codeBadge}>
           <Text style={styles.codeText}>{group.code}</Text>
         </View>
         <View style={styles.membersRow}>
           {group.members.slice(0, 5).map((m, idx) => (
-            <View key={m.id} style={[styles.memberAvatar, { marginLeft: idx > 0 ? -8 : 0 }]}>
+            <View
+              key={m.id}
+              style={[styles.memberAvatar, { marginLeft: idx > 0 ? -8 : 0 }]}
+            >
               <AvatarCircle name={m.name} size={28} fontSize={11} />
             </View>
           ))}
           {group.members.length > 5 && (
-            <View style={[styles.memberAvatar, styles.moreMembers, { marginLeft: -8 }]}>
-              <Text style={styles.moreMembersText}>+{group.members.length - 5}</Text>
+            <View
+              style={[
+                styles.memberAvatar,
+                styles.moreMembers,
+                { marginLeft: -8 },
+              ]}
+            >
+              <Text style={styles.moreMembersText}>
+                +{group.members.length - 5}
+              </Text>
             </View>
           )}
         </View>
@@ -135,7 +162,14 @@ export default function GroupScreen() {
           >
             <Feather name="x" size={12} color={Colors.textMuted} />
             <Text style={styles.clearFilterText}>
-              Showing {selectedHour === 0 ? "12 AM" : selectedHour < 12 ? `${selectedHour} AM` : selectedHour === 12 ? "12 PM" : `${selectedHour - 12} PM`} — tap to clear
+              {selectedHour === 0
+                ? "12 AM"
+                : selectedHour < 12
+                ? `${selectedHour} AM`
+                : selectedHour === 12
+                ? "12 PM"
+                : `${selectedHour - 12} PM`}{" "}
+              — tap to clear
             </Text>
           </TouchableOpacity>
         )}
@@ -150,16 +184,29 @@ export default function GroupScreen() {
           { paddingBottom: insets.bottom + 100 },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={Colors.primary}
+          />
+        }
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Feather name="image" size={40} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No snaps yet</Text>
-            <Text style={styles.emptyText}>
-              {selectedHour !== null
-                ? "No snaps for this hour"
-                : "Be the first to share what you're up to!"}
-            </Text>
-          </View>
+          loadingSnaps ? (
+            <View style={styles.empty}>
+              <ActivityIndicator color={Colors.primary} />
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Feather name="image" size={40} color={Colors.textMuted} />
+              <Text style={styles.emptyTitle}>No snaps yet</Text>
+              <Text style={styles.emptyText}>
+                {selectedHour !== null
+                  ? "No snaps for this hour"
+                  : "Be the first to share what you're up to!"}
+              </Text>
+            </View>
+          )
         }
       />
 
@@ -196,9 +243,12 @@ export default function GroupScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
-  notFound: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: Colors.background },
-  notFoundText: { color: Colors.text, fontSize: 18 },
-  backLink: { color: Colors.primary, marginTop: 12, fontSize: 15 },
+  notFound: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.background,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -250,10 +300,7 @@ const styles = StyleSheet.create({
     fontWeight: "700" as const,
     letterSpacing: 2,
   },
-  membersRow: {
-    flexDirection: "row",
-    marginLeft: "auto",
-  },
+  membersRow: { flexDirection: "row", marginLeft: "auto" },
   memberAvatar: {},
   moreMembers: {
     width: 28,
@@ -293,19 +340,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginTop: 4,
   },
-  clearFilterText: {
-    color: Colors.textMuted,
-    fontSize: 11,
-  },
-  list: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-  },
-  empty: {
-    alignItems: "center",
-    paddingVertical: 60,
-    gap: 10,
-  },
+  clearFilterText: { color: Colors.textMuted, fontSize: 11 },
+  list: { paddingHorizontal: 16, paddingTop: 4 },
+  empty: { alignItems: "center", paddingVertical: 60, gap: 10 },
   emptyTitle: {
     color: Colors.text,
     fontSize: 18,
@@ -317,11 +354,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 32,
   },
-  fab: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-  },
+  fab: { position: "absolute", left: 16, right: 16 },
   fabTouchable: {},
   fabInner: {
     flexDirection: "row",
@@ -331,10 +364,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     gap: 10,
   },
-  fabText: {
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: "700" as const,
-  },
+  fabText: { color: Colors.white, fontSize: 16, fontWeight: "700" as const },
   fabTextDim: { color: Colors.textMuted },
 });

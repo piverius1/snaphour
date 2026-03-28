@@ -2,12 +2,12 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Colors } from "@/constants/colors";
-import { HourSnap, User } from "@/context/AppContext";
+import { HourSnap, Member } from "@/context/AppContext";
 import { AvatarCircle } from "./AvatarCircle";
 
 interface HourTimelineProps {
   snaps: HourSnap[];
-  members: User[];
+  members: Member[];
   currentHour: number;
   onHourPress?: (hour: number) => void;
 }
@@ -36,7 +36,6 @@ export function HourTimeline({
       {hours.map((hour) => {
         const hourSnaps = snaps.filter((s) => s.hour === hour);
         const isCurrent = hour === currentHour;
-        const isPast = hour < currentHour;
         const isFuture = hour > currentHour;
 
         return (
@@ -75,11 +74,11 @@ export function HourTimeline({
             </View>
             <View style={styles.avatarsRow}>
               {hourSnaps.slice(0, 3).map((snap) => {
-                const user = members.find((m) => m.id === snap.userId);
-                if (!user) return null;
+                const member = members.find((m) => m.id === snap.userId);
+                if (!member) return null;
                 return (
                   <View key={snap.id} style={styles.miniAvatar}>
-                    <AvatarCircle name={user.name} size={18} fontSize={7} />
+                    <AvatarCircle name={member.name} size={18} fontSize={7} />
                   </View>
                 );
               })}
@@ -101,25 +100,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     alignItems: "flex-start",
-    gap: 0,
   },
-  hourItem: {
-    alignItems: "center",
-    width: 44,
-    gap: 4,
-  },
+  hourItem: { alignItems: "center", width: 44, gap: 4 },
   hourLabel: {
     color: Colors.textMuted,
     fontSize: 10,
     fontWeight: "500" as const,
   },
-  hourLabelCurrent: {
-    color: Colors.primary,
-    fontWeight: "700" as const,
-  },
-  hourLabelFuture: {
-    color: Colors.surfaceBorder,
-  },
+  hourLabelCurrent: { color: Colors.primary, fontWeight: "700" as const },
+  hourLabelFuture: { color: Colors.surfaceBorder },
   dot: {
     width: 24,
     height: 24,
@@ -130,23 +119,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dotCurrent: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
-  },
-  dotActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.surface,
-  },
-  dotFuture: {
-    opacity: 0.3,
-  },
-  dotInner: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#fff",
-  },
+  dotCurrent: { borderColor: Colors.primary, backgroundColor: Colors.primary },
+  dotActive: { borderColor: Colors.primary, backgroundColor: Colors.surface },
+  dotFuture: { opacity: 0.3 },
+  dotInner: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#fff" },
   avatarsRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -163,9 +139,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  moreText: {
-    color: Colors.textMuted,
-    fontSize: 7,
-    fontWeight: "700" as const,
-  },
+  moreText: { color: Colors.textMuted, fontSize: 7, fontWeight: "700" as const },
 });

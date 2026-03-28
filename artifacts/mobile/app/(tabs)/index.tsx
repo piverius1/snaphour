@@ -2,10 +2,11 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useCallback } from "react";
 import {
   FlatList,
   Platform,
+  RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -17,15 +18,6 @@ import { Group, useApp } from "@/context/AppContext";
 import { AvatarCircle } from "@/components/AvatarCircle";
 
 function GroupCard({ group }: { group: Group }) {
-  const { getHourlySnaps, hasSnappedThisHour, currentUser } = useApp();
-  const todaySnaps = getHourlySnaps(group.id);
-  const snapped = hasSnappedThisHour(group.id);
-  const currentHour = new Date().getHours();
-
-  const activeMembers = group.members.filter((m) => {
-    return todaySnaps.some((s) => s.userId === m.id);
-  });
-
   return (
     <TouchableOpacity
       style={styles.groupCard}
@@ -48,48 +40,45 @@ function GroupCard({ group }: { group: Group }) {
         <View style={styles.groupInfo}>
           <Text style={styles.groupName}>{group.name}</Text>
           <Text style={styles.groupMeta}>
-            {group.members.length} member{group.members.length !== 1 ? "s" : ""} · {todaySnaps.length} snap{todaySnaps.length !== 1 ? "s" : ""} today
+            {group.members.length} member{group.members.length !== 1 ? "s" : ""}
           </Text>
         </View>
         <View style={styles.groupRight}>
-          {snapped ? (
-            <View style={styles.snappedBadge}>
-              <Feather name="check" size={11} color={Colors.success} />
-              <Text style={styles.snappedText}>Snapped</Text>
-            </View>
-          ) : (
-            <View style={styles.pendingBadge}>
-              <Feather name="clock" size={11} color={Colors.primary} />
-              <Text style={styles.pendingText}>Snap!</Text>
-            </View>
-          )}
+          <View style={styles.codeChip}>
+            <Text style={styles.codeChipText}>{group.code}</Text>
+          </View>
           <Feather name="chevron-right" size={16} color={Colors.textMuted} />
         </View>
       </View>
 
-      {activeMembers.length > 0 && (
-        <View style={styles.activeMembers}>
-          <View style={styles.activeDot} />
-          <Text style={styles.activeMembersLabel}>Active now:</Text>
-          <View style={styles.activeMembersRow}>
-            {activeMembers.slice(0, 5).map((m, idx) => (
-              <View key={m.id} style={{ marginLeft: idx > 0 ? -6 : 0 }}>
-                <AvatarCircle name={m.name} size={24} fontSize={9} />
-              </View>
-            ))}
+      <View style={styles.membersRow}>
+        {group.members.slice(0, 6).map((m, idx) => (
+          <View key={m.id} style={{ marginLeft: idx > 0 ? -6 : 0 }}>
+            <AvatarCircle name={m.name} size={26} fontSize={10} />
           </View>
-        </View>
-      )}
+        ))}
+        {group.members.length > 6 && (
+          <View style={[styles.moreMembers, { marginLeft: -6 }]}>
+            <Text style={styles.moreMembersText}>+{group.members.length - 6}</Text>
+          </View>
+        )}
+      </View>
     </TouchableOpacity>
   );
 }
 
 export default function HomeTab() {
   const insets = useSafeAreaInsets();
-  const { currentUser, groups } = useApp();
-  const [showJoinCreate, setShowJoinCreate] = useState(false);
+  const { currentUser, groups, refreshGroups, isLoading } = useApp();
+  const [refreshing, setRefreshing] = React.useState(false);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refreshGroups();
+    setRefreshing(false);
+  }, [refreshGroups]);
 
   function handleNewGroup() {
     if (Platform.OS !== "web") {
@@ -107,7 +96,10 @@ export default function HomeTab() {
           </Text>
           <Text style={styles.subgreeting}>What are your friends up to?</Text>
         </View>
-        <TouchableOpacity onPress={() => router.push("/profile")} activeOpacity={0.8}>
+        <TouchableOpacity
+          onPress={() => router.push("/profile")}
+          activeOpacity={0.8}
+        >
           {currentUser && (
             <AvatarCircle name={currentUser.name} size={42} fontSize={17} />
           )}
@@ -123,38 +115,53 @@ export default function HomeTab() {
           { paddingBottom: insets.bottom + 34 + 80 },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={Colors.primary}
+          />
+        }
         ListHeaderComponent={
           groups.length > 0 ? (
             <Text style={styles.sectionTitle}>Your Groups</Text>
           ) : null
         }
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <View style={styles.emptyIconWrap}>
-              <LinearGradient
-                colors={[Colors.gradientStart, Colors.gradientEnd]}
-                style={styles.emptyIconGrad}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+          !isLoading ? (
+            <View style={styles.empty}>
+              <View style={styles.emptyIconWrap}>
+                <LinearGradient
+                  colors={[Colors.gradientStart, Colors.gradientEnd]}
+                  style={styles.emptyIconGrad}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                >
+                  <Feather name="users" size={32} color={Colors.white} />
+                </LinearGradient>
+              </View>
+              <Text style={styles.emptyTitle}>No groups yet</Text>
+              <Text style={styles.emptyText}>
+                Create a private group or enter a friend's invite code to start
+                sharing hourly snaps.
+              </Text>
+              <TouchableOpacity
+                onPress={handleNewGroup}
+                style={styles.emptyButton}
               >
-                <Feather name="users" size={32} color={Colors.white} />
-              </LinearGradient>
+                <LinearGradient
+                  colors={[Colors.gradientStart, Colors.gradientEnd]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.emptyButtonGrad}
+                >
+                  <Text style={styles.emptyButtonText}>
+                    Create or Join a Group
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
             </View>
-            <Text style={styles.emptyTitle}>No groups yet</Text>
-            <Text style={styles.emptyText}>
-              Create a group or join one with a code to start sharing hourly snaps with friends.
-            </Text>
-            <TouchableOpacity onPress={handleNewGroup} style={styles.emptyButton}>
-              <LinearGradient
-                colors={[Colors.gradientStart, Colors.gradientEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.emptyButtonGrad}
-              >
-                <Text style={styles.emptyButtonText}>Create or Join a Group</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
+          ) : null
         }
       />
 
@@ -188,11 +195,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "700" as const,
   },
-  subgreeting: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    marginTop: 2,
-  },
+  subgreeting: { color: Colors.textSecondary, fontSize: 13, marginTop: 2 },
   list: { paddingHorizontal: 16, paddingTop: 4 },
   sectionTitle: {
     color: Colors.textMuted,
@@ -209,6 +212,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
+    gap: 12,
   },
   groupCardTop: {
     flexDirection: "row",
@@ -235,69 +239,42 @@ const styles = StyleSheet.create({
     fontWeight: "700" as const,
   },
   groupInfo: { flex: 1 },
-  groupName: {
-    color: Colors.text,
-    fontSize: 16,
-    fontWeight: "600" as const,
-  },
-  groupMeta: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  groupRight: {
-    alignItems: "flex-end",
-    gap: 4,
-  },
-  snappedBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(34,197,94,0.1)",
-    borderRadius: 8,
+  groupName: { color: Colors.text, fontSize: 16, fontWeight: "600" as const },
+  groupMeta: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
+  groupRight: { alignItems: "flex-end", gap: 6 },
+  codeChip: {
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: Colors.surfaceBorder,
   },
-  snappedText: {
-    color: Colors.success,
-    fontSize: 11,
-    fontWeight: "600" as const,
-  },
-  pendingBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(255,107,53,0.1)",
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  pendingText: {
+  codeChipText: {
     color: Colors.primary,
     fontSize: 11,
-    fontWeight: "600" as const,
+    fontWeight: "700" as const,
+    letterSpacing: 1.5,
   },
-  activeMembers: {
+  membersRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 12,
-    paddingTop: 10,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: Colors.surfaceBorder,
-    gap: 6,
   },
-  activeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.success,
+  moreMembers: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: Colors.surfaceBorder,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  activeMembersLabel: {
+  moreMembersText: {
     color: Colors.textMuted,
-    fontSize: 11,
-  },
-  activeMembersRow: {
-    flexDirection: "row",
+    fontSize: 9,
+    fontWeight: "700" as const,
   },
   empty: {
     alignItems: "center",
@@ -331,10 +308,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 21,
   },
-  emptyButton: {
-    marginTop: 8,
-    width: "100%",
-  },
+  emptyButton: { marginTop: 8, width: "100%" },
   emptyButtonGrad: {
     height: 52,
     borderRadius: 14,
@@ -346,10 +320,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700" as const,
   },
-  addBtn: {
-    position: "absolute",
-    right: 20,
-  },
+  addBtn: { position: "absolute", right: 20 },
   addBtnInner: {
     width: 56,
     height: 56,

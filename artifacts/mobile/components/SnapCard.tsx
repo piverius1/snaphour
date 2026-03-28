@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { Colors } from "@/constants/colors";
-import { HourSnap, User } from "@/context/AppContext";
+import { HourSnap } from "@/context/AppContext";
 import { AvatarCircle } from "./AvatarCircle";
 
 const { width } = Dimensions.get("window");
@@ -16,10 +16,15 @@ const CARD_WIDTH = width - 32;
 
 interface SnapCardProps {
   snap: HourSnap;
-  user?: User;
 }
 
-function formatTime(timestamp: string): string {
+function timeAgo(timestamp: string): string {
+  const now = Date.now();
+  const then = new Date(timestamp).getTime();
+  const diff = Math.floor((now - then) / 1000);
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   const date = new Date(timestamp);
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
@@ -31,29 +36,22 @@ function formatHour(hour: number): string {
   return `${hour - 12} PM`;
 }
 
-function timeAgo(timestamp: string): string {
-  const now = Date.now();
-  const then = new Date(timestamp).getTime();
-  const diff = Math.floor((now - then) / 1000);
-  if (diff < 60) return "just now";
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return formatTime(timestamp);
+function getImageSource(imageData: string) {
+  if (imageData.startsWith("data:") || imageData.startsWith("http") || imageData.startsWith("file:")) {
+    return { uri: imageData };
+  }
+  return { uri: `data:image/jpeg;base64,${imageData}` };
 }
 
-export function SnapCard({ snap, user }: SnapCardProps) {
+export function SnapCard({ snap }: SnapCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.userInfo}>
-          {user ? (
-            <AvatarCircle name={user.name} size={36} fontSize={14} />
-          ) : (
-            <View style={[styles.avatarPlaceholder]} />
-          )}
+          <AvatarCircle name={snap.userName} size={36} fontSize={14} />
           <View style={styles.nameCol}>
-            <Text style={styles.userName}>{user?.name ?? "Unknown"}</Text>
-            <Text style={styles.timeText}>{timeAgo(snap.timestamp)}</Text>
+            <Text style={styles.userName}>{snap.userName}</Text>
+            <Text style={styles.timeText}>{timeAgo(snap.createdAt)}</Text>
           </View>
         </View>
         <View style={styles.hourBadge}>
@@ -63,7 +61,7 @@ export function SnapCard({ snap, user }: SnapCardProps) {
       </View>
 
       <Image
-        source={{ uri: snap.imageUri }}
+        source={getImageSource(snap.imageData)}
         style={styles.image}
         resizeMode="cover"
       />
@@ -99,24 +97,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
-  avatarPlaceholder: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.surfaceBorder,
-  },
-  nameCol: {
-    gap: 2,
-  },
+  nameCol: { gap: 2 },
   userName: {
     color: Colors.text,
     fontSize: 14,
     fontWeight: "600" as const,
   },
-  timeText: {
-    color: Colors.textMuted,
-    fontSize: 12,
-  },
+  timeText: { color: Colors.textMuted, fontSize: 12 },
   hourBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -138,13 +125,6 @@ const styles = StyleSheet.create({
     height: CARD_WIDTH * 1.1,
     backgroundColor: Colors.surfaceBorder,
   },
-  captionRow: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  caption: {
-    color: Colors.text,
-    fontSize: 14,
-    lineHeight: 20,
-  },
+  captionRow: { paddingHorizontal: 14, paddingVertical: 12 },
+  caption: { color: Colors.text, fontSize: 14, lineHeight: 20 },
 });

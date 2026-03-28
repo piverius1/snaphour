@@ -36,30 +36,38 @@ export default function NewGroupScreen() {
       return;
     }
     setLoading(true);
-    if (Platform.OS !== "web") {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setError("");
+    try {
+      const group = await createGroup(groupName.trim());
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      router.replace(`/group/${group.id}`);
+    } catch (e: any) {
+      setError(e?.message ?? "Failed to create group. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    const group = createGroup(groupName.trim());
-    setLoading(false);
-    router.replace(`/group/${group.id}`);
   }
 
   async function handleJoin() {
     if (!joinCode.trim() || joinCode.length < 5) {
-      setError("Please enter a valid group code");
+      setError("Please enter a valid 6-character code");
       return;
     }
     setLoading(true);
-    const group = joinGroup(joinCode.trim());
-    setLoading(false);
-    if (!group) {
-      setError("Group not found. Check the code and try again.");
-      return;
+    setError("");
+    try {
+      const group = await joinGroup(joinCode.trim());
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      router.replace(`/group/${group.id}`);
+    } catch (e: any) {
+      setError(e?.message ?? "Group not found. Check the code and try again.");
+    } finally {
+      setLoading(false);
     }
-    if (Platform.OS !== "web") {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-    router.replace(`/group/${group.id}`);
   }
 
   return (
@@ -69,7 +77,9 @@ export default function NewGroupScreen() {
     >
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
         <TouchableOpacity
-          onPress={() => (mode === "choose" ? router.back() : setMode("choose"))}
+          onPress={() =>
+            mode === "choose" ? router.back() : setMode("choose")
+          }
           style={styles.backBtn}
         >
           <Feather name="arrow-left" size={20} color={Colors.text} />
@@ -87,9 +97,12 @@ export default function NewGroupScreen() {
       <View style={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         {mode === "choose" && (
           <View style={styles.chooseContainer}>
-            <Text style={styles.chooseTitle}>How do you want to get started?</Text>
+            <Text style={styles.chooseTitle}>
+              How do you want to get started?
+            </Text>
             <Text style={styles.chooseSubtitle}>
-              Create a new group for your friends or join one with an invite code.
+              Create a new group or join one with a friend's invite code.
+              Groups are shared — anyone with the code can join.
             </Text>
 
             <TouchableOpacity
@@ -108,10 +121,14 @@ export default function NewGroupScreen() {
               <View style={styles.optionText}>
                 <Text style={styles.optionTitle}>Create a Group</Text>
                 <Text style={styles.optionDesc}>
-                  Start a private group and invite friends with a code
+                  Start a private group and share the code with friends
                 </Text>
               </View>
-              <Feather name="chevron-right" size={18} color={Colors.textMuted} />
+              <Feather
+                name="chevron-right"
+                size={18}
+                color={Colors.textMuted}
+              />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -130,10 +147,14 @@ export default function NewGroupScreen() {
               <View style={styles.optionText}>
                 <Text style={styles.optionTitle}>Join a Group</Text>
                 <Text style={styles.optionDesc}>
-                  Enter the 6-character code from a friend's group
+                  Enter a 6-character invite code from a friend
                 </Text>
               </View>
-              <Feather name="chevron-right" size={18} color={Colors.textMuted} />
+              <Feather
+                name="chevron-right"
+                size={18}
+                color={Colors.textMuted}
+              />
             </TouchableOpacity>
           </View>
         )}
@@ -152,7 +173,8 @@ export default function NewGroupScreen() {
             </View>
             <Text style={styles.formTitle}>Name Your Group</Text>
             <Text style={styles.formSubtitle}>
-              Give your group a name your friends will recognize.
+              Give your group a name. A unique invite code will be generated
+              automatically.
             </Text>
 
             <Text style={styles.inputLabel}>Group Name</Text>
@@ -195,20 +217,23 @@ export default function NewGroupScreen() {
                 <Feather name="link" size={32} color={Colors.white} />
               </LinearGradient>
             </View>
-            <Text style={styles.formTitle}>Enter Group Code</Text>
+            <Text style={styles.formTitle}>Enter Invite Code</Text>
             <Text style={styles.formSubtitle}>
-              Ask a friend for their 6-character group code.
+              Ask a friend to share their group's 6-character code. You'll be
+              added to their group instantly.
             </Text>
 
-            <Text style={styles.inputLabel}>Group Code</Text>
+            <Text style={styles.inputLabel}>Invite Code</Text>
             <TextInput
               style={[styles.input, styles.codeInput]}
               value={joinCode}
               onChangeText={(v) => {
-                setJoinCode(v.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+                setJoinCode(
+                  v.toUpperCase().replace(/[^A-Z0-9]/g, "")
+                );
                 setError("");
               }}
-              placeholder="e.g. ABC123"
+              placeholder="ABC123"
               placeholderTextColor={Colors.textMuted}
               autoCapitalize="characters"
               maxLength={6}
@@ -256,11 +281,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-  },
+  content: { flex: 1, paddingHorizontal: 20, paddingTop: 16 },
   chooseContainer: { gap: 16 },
   chooseTitle: {
     color: Colors.text,
@@ -292,22 +313,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   optionText: { flex: 1 },
-  optionTitle: {
-    color: Colors.text,
-    fontSize: 16,
-    fontWeight: "600" as const,
-  },
+  optionTitle: { color: Colors.text, fontSize: 16, fontWeight: "600" as const },
   optionDesc: {
     color: Colors.textMuted,
     fontSize: 13,
     marginTop: 2,
     lineHeight: 18,
   },
-  formContainer: {
-    alignItems: "center",
-    paddingTop: 20,
-    gap: 4,
-  },
+  formContainer: { alignItems: "center", paddingTop: 20, gap: 4 },
   formIconWrap: {
     shadowColor: Colors.primary,
     shadowOpacity: 0.35,
