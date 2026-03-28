@@ -1,4 +1,3 @@
-import * as Crypto from "expo-crypto";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -9,7 +8,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,34 +28,30 @@ export default function OnboardingScreen() {
       setError("Please enter your name");
       return;
     }
-    if (!username.trim()) {
-      setError("Please enter a username");
-      return;
-    }
-    if (username.length < 3) {
+    if (!username.trim() || username.trim().length < 3) {
       setError("Username must be at least 3 characters");
       return;
     }
     setLoading(true);
-    if (Platform.OS !== "web") {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setError("");
+    try {
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      await setCurrentUser(
+        name.trim(),
+        username.trim().toLowerCase().replace(/\s+/g, "_")
+      );
+      router.replace("/(tabs)/");
+    } catch (e: any) {
+      setError(e?.message ?? "Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    const user = {
-      id: Crypto.randomUUID(),
-      name: name.trim(),
-      username: username.trim().toLowerCase().replace(/\s+/g, "_"),
-      avatar: "",
-    };
-    await setCurrentUser(user);
-    setLoading(false);
-    router.replace("/(tabs)/");
   }
 
   return (
-    <LinearGradient
-      colors={["#0A0A0F", "#12071A"]}
-      style={styles.gradient}
-    >
+    <LinearGradient colors={["#0A0A0F", "#12071A"]} style={styles.gradient}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -79,7 +73,7 @@ export default function OnboardingScreen() {
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
               >
-                <Text style={styles.iconText}>📸</Text>
+                <Text style={styles.iconEmoji}>📸</Text>
               </LinearGradient>
             </View>
             <Text style={styles.appName}>HourSnap</Text>
@@ -89,34 +83,41 @@ export default function OnboardingScreen() {
           </View>
 
           <View style={styles.form}>
-            <Text style={styles.label}>Your Name</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={(v) => {
-                setName(v);
-                setError("");
-              }}
-              placeholder="e.g. Alex Johnson"
-              placeholderTextColor={Colors.textMuted}
-              autoCapitalize="words"
-              returnKeyType="next"
-            />
+            <Text style={styles.formTitle}>Set up your profile</Text>
 
-            <Text style={[styles.label, { marginTop: 16 }]}>Username</Text>
-            <TextInput
-              style={styles.input}
-              value={username}
-              onChangeText={(v) => {
-                setUsername(v.toLowerCase().replace(/[^a-z0-9_.]/g, ""));
-                setError("");
-              }}
-              placeholder="e.g. alex_j"
-              placeholderTextColor={Colors.textMuted}
-              autoCapitalize="none"
-              returnKeyType="done"
-              onSubmitEditing={handleContinue}
-            />
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Your Name</Text>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={(v) => { setName(v); setError(""); }}
+                placeholder="Alex Johnson"
+                placeholderTextColor={Colors.textMuted}
+                autoCapitalize="words"
+                returnKeyType="next"
+                autoFocus
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Username</Text>
+              <View style={styles.usernameRow}>
+                <Text style={styles.atSign}>@</Text>
+                <TextInput
+                  style={[styles.input, styles.usernameInput]}
+                  value={username}
+                  onChangeText={(v) => {
+                    setUsername(v.toLowerCase().replace(/[^a-z0-9_.]/g, ""));
+                    setError("");
+                  }}
+                  placeholder="alexj"
+                  placeholderTextColor={Colors.textMuted}
+                  autoCapitalize="none"
+                  returnKeyType="done"
+                  onSubmitEditing={handleContinue}
+                />
+              </View>
+            </View>
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -124,8 +125,8 @@ export default function OnboardingScreen() {
               title="Get Started"
               onPress={handleContinue}
               loading={loading}
-              disabled={!name.trim() || !username.trim()}
-              style={{ marginTop: 24 }}
+              disabled={!name.trim() || username.trim().length < 3}
+              style={{ marginTop: 8 }}
             />
           </View>
         </View>
@@ -135,17 +136,10 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   gradient: { flex: 1 },
-  container: {
-    flex: 1,
-    paddingHorizontal: 24,
-    justifyContent: "space-between",
-  },
-  hero: {
-    alignItems: "center",
-    gap: 12,
-  },
+  flex: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: 24, justifyContent: "space-between" },
+  hero: { alignItems: "center", gap: 12 },
   iconWrap: {
     shadowColor: Colors.primary,
     shadowOpacity: 0.4,
@@ -160,7 +154,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  iconText: { fontSize: 40 },
+  iconEmoji: { fontSize: 40 },
   appName: {
     color: Colors.text,
     fontSize: 36,
@@ -173,15 +167,21 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 22,
   },
-  form: {
-    gap: 4,
-  },
-  label: {
+  form: { gap: 12 },
+  formTitle: {
     color: Colors.textSecondary,
     fontSize: 13,
     fontWeight: "600" as const,
-    marginBottom: 6,
     letterSpacing: 0.5,
+    textTransform: "uppercase",
+    marginBottom: 4,
+  },
+  inputGroup: { gap: 6 },
+  label: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    fontWeight: "600" as const,
+    letterSpacing: 0.4,
     textTransform: "uppercase",
   },
   input: {
@@ -193,10 +193,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
+    flex: 1,
   },
-  error: {
-    color: Colors.error,
-    fontSize: 13,
-    marginTop: 8,
-  },
+  usernameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  atSign: { color: Colors.textMuted, fontSize: 18, fontWeight: "600" as const },
+  usernameInput: {},
+  error: { color: Colors.error, fontSize: 13 },
 });
