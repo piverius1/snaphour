@@ -14,3 +14,117 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary Create a group
+ */
+export const CreateGroupBody = zod.object({
+  name: zod.string(),
+  userId: zod.string(),
+  userName: zod.string(),
+  username: zod.string(),
+});
+
+/**
+ * @summary Join a group by code
+ */
+export const JoinGroupBody = zod.object({
+  code: zod.string(),
+  userId: zod.string(),
+  userName: zod.string(),
+  username: zod.string(),
+});
+
+export const JoinGroupResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  code: zod.string(),
+  members: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      username: zod.string(),
+    }),
+  ),
+  createdBy: zod.string(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Get group details
+ */
+export const GetGroupParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetGroupResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  code: zod.string(),
+  members: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      username: zod.string(),
+    }),
+  ),
+  createdBy: zod.string(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Get all groups for a user
+ */
+export const GetUserGroupsParams = zod.object({
+  userId: zod.coerce.string(),
+});
+
+export const GetUserGroupsResponseItem = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  code: zod.string(),
+  members: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      username: zod.string(),
+    }),
+  ),
+  createdBy: zod.string(),
+  createdAt: zod.string(),
+});
+export const GetUserGroupsResponse = zod.array(GetUserGroupsResponseItem);
+
+/**
+ * @summary Get snaps for a group
+ */
+export const GetGroupSnapsParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetGroupSnapsResponseItem = zod.object({
+  id: zod.string(),
+  groupId: zod.string(),
+  userId: zod.string(),
+  userName: zod.string(),
+  imageData: zod.string(),
+  caption: zod.string().optional(),
+  hour: zod.number(),
+  createdAt: zod.string(),
+});
+export const GetGroupSnapsResponse = zod.array(GetGroupSnapsResponseItem);
+
+/**
+ * @summary Post a snap to a group
+ */
+export const PostSnapParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const PostSnapBody = zod.object({
+  userId: zod.string(),
+  userName: zod.string(),
+  imageData: zod.string(),
+  caption: zod.string().optional(),
+  hour: zod.number(),
+});
