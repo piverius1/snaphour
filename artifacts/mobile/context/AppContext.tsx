@@ -185,8 +185,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const groupPromises = groupIds.map((gid) => fetchGroupWithMembers(gid));
       const results = await Promise.all(groupPromises);
       setGroups(results.filter(Boolean) as Group[]);
-    } catch (e) {
-      console.error("Error fetching groups:", e);
+    } catch (e: any) {
+      // If collectionGroup index isn't ready yet, log a helpful message
+      if (e?.message?.includes("index")) {
+        console.warn(
+          "Firestore collectionGroup index not ready. Please create it in the Firebase console.\n" +
+          "Go to: Firestore → Indexes → Add index: Collection=members, Field=userId (Ascending), Scope=Collection group"
+        );
+      } else {
+        console.error("Error fetching groups:", e);
+      }
     }
   }
 
