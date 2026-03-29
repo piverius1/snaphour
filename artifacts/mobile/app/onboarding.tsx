@@ -65,6 +65,7 @@ export default function OnboardingScreen() {
             },
           ]}
         >
+          {/* Hero */}
           <View style={styles.hero}>
             <View style={styles.iconWrap}>
               <LinearGradient
@@ -77,15 +78,14 @@ export default function OnboardingScreen() {
               </LinearGradient>
             </View>
             <Text style={styles.appName}>HourSnap</Text>
-            <Text style={styles.tagline}>
-              Share your day, one hour at a time
-            </Text>
+            <Text style={styles.tagline}>Share your day, one hour at a time</Text>
           </View>
 
+          {/* Form */}
           <View style={styles.form}>
             <Text style={styles.formTitle}>Set up your profile</Text>
 
-            <View style={styles.inputGroup}>
+            <View style={styles.fieldBlock}>
               <Text style={styles.label}>Your Name</Text>
               <TextInput
                 style={styles.input}
@@ -99,10 +99,12 @@ export default function OnboardingScreen() {
               />
             </View>
 
-            <View style={styles.inputGroup}>
+            <View style={styles.fieldBlock}>
               <Text style={styles.label}>Username</Text>
               <View style={styles.usernameRow}>
-                <Text style={styles.atSign}>@</Text>
+                <View style={styles.atBox}>
+                  <Text style={styles.atSign}>@</Text>
+                </View>
                 <TextInput
                   style={[styles.input, styles.usernameInput]}
                   value={username}
@@ -138,7 +140,11 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   gradient: { flex: 1 },
   flex: { flex: 1 },
-  container: { flex: 1, paddingHorizontal: 24, justifyContent: "space-between" },
+  container: {
+    flex: 1,
+    paddingHorizontal: 24,
+    justifyContent: "space-between",
+  },
   hero: { alignItems: "center", gap: 12 },
   iconWrap: {
     shadowColor: Colors.primary,
@@ -163,20 +169,20 @@ const styles = StyleSheet.create({
   },
   tagline: {
     color: Colors.textSecondary,
-    fontSize: 16,
+    fontSize: 15,
     textAlign: "center",
     lineHeight: 22,
   },
-  form: { gap: 12 },
+  form: { gap: 14 },
   formTitle: {
     color: Colors.textSecondary,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "600" as const,
     letterSpacing: 0.5,
     textTransform: "uppercase",
-    marginBottom: 4,
+    marginBottom: 2,
   },
-  inputGroup: { gap: 6 },
+  fieldBlock: { gap: 6 },
   label: {
     color: Colors.textSecondary,
     fontSize: 12,
@@ -193,10 +199,31 @@ const styles = StyleSheet.create({
     fontSize: 16,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
-    flex: 1,
+    width: "100%",
   },
-  usernameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  atSign: { color: Colors.textMuted, fontSize: 18, fontWeight: "600" as const },
-  usernameInput: {},
+  usernameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  atBox: {
+    width: 44,
+    height: 52,
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.surfaceBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  atSign: {
+    color: Colors.textMuted,
+    fontSize: 20,
+    fontWeight: "600" as const,
+  },
+  usernameInput: {
+    flex: 1,
+    width: undefined,
+  },
   error: { color: Colors.error, fontSize: 13 },
 });
