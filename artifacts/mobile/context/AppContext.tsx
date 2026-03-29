@@ -82,6 +82,7 @@ interface AppContextType {
   groups: Group[];
   hasProfile: boolean;
   setCurrentUser: (name: string, username: string) => Promise<void>;
+  updateProfile: (name: string) => Promise<void>;
   createGroup: (name: string) => Promise<Group>;
   joinGroup: (code: string) => Promise<Group>;
   leaveGroup: (groupId: string) => void;
@@ -243,6 +244,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await fetchUserGroups(uid);
   }, []);
 
+  const updateProfile = useCallback(async (name: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid || !currentUser) throw new Error("Not authenticated");
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error("Name cannot be empty.");
+    // Update Firestore user document
+    await setDoc(doc(db, "users", uid), { name: trimmed, username: currentUser.username }, { merge: true });
+    // Update local cache
+    const updated: User = { ...currentUser, name: trimmed };
+    await AsyncStorage.setItem("userProfile", JSON.stringify(updated));
+    setCurrentUserState(updated);
+  }, [currentUser]);
+
   const refreshGroups = useCallback(async () => {
     const uid = auth.currentUser?.uid;
     if (uid) await fetchUserGroups(uid);
@@ -380,6 +394,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         groups,
         hasProfile,
         setCurrentUser,
+        updateProfile,
         createGroup,
         joinGroup,
         leaveGroup,
