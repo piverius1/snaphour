@@ -6,16 +6,18 @@ import {
 } from "firebase/auth";
 import {
   Timestamp,
+  addDoc,
   collection,
   collectionGroup,
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
   where,
-  addDoc,
 } from "firebase/firestore";
 import React, {
   createContext,
@@ -26,6 +28,22 @@ import React, {
 } from "react";
 import { auth, db } from "@/lib/firebase";
 
+// ─── Avatar color helper (exported for AvatarCircle) ──────────────────────────
+const AVATAR_COLORS = [
+  "#FF6B35", "#7C3AED", "#22C55E", "#F59E0B",
+  "#EF4444", "#06B6D4", "#EC4899", "#84CC16",
+];
+
+export function getAvatarColor(name: string): string {
+  if (!name) return AVATAR_COLORS[0];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+// ─── Types ─────────────────────────────────────────────────────────────────────
 export interface User {
   id: string;
   name: string;
@@ -75,6 +93,7 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | null>(null);
 
+// ─── Helpers ───────────────────────────────────────────────────────────────────
 function generateCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
@@ -92,46 +111,50 @@ function normalizeTimestamp(val: any): string {
 }
 
 async function fetchGroupWithMembers(groupId: string): Promise<Group | null> {
-  const groupRef = doc(db, "groups", groupId);
-  const groupSnap = await getDoc(groupRef);
-  if (!groupSnap.exists()) return null;
+  try {
+    const groupSnap = await getDoc(doc(db, "groups", groupId));
+    if (!groupSnap.exists()) return null;
 
-  const membersSnap = await getDocs(collection(db, "groups", groupId, "members"));
-  const members: Member[] = membersSnap.docs.map((d) => ({
-    id: d.id,
-    name: d.data().name,
-    username: d.data().username,
-  }));
+    const membersSnap = await getDocs(
+      collection(db, "groups", groupId, "members")
+    );
+    const members: Member[] = membersSnap.docs.map((d) => ({
+      id: d.id,
+      name: d.data().name,
+      username: d.data().username,
+    }));
 
-  const data = groupSnap.data();
-  return {
-    id: groupId,
-    name: data.name,
-    code: data.code,
-    createdBy: data.createdBy,
-    createdAt: normalizeTimestamp(data.createdAt),
-    members,
-  };
+    const data = groupSnap.data();
+    return {
+      id: groupId,
+      name: data.name,
+      code: data.code,
+      createdBy: data.createdBy,
+      createdAt: normalizeTimestamp(data.createdAt),
+      members,
+    };
+  } catch {
+    return null;
+  }
 }
 
+// ─── Provider ──────────────────────────────────────────────────────────────────
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [currentUser, setCurrentUserState] = useState<User | null>(null);
   const [hasProfile, setHasProfile] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Firebase anonymous auth — runs once on mount
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
-        setFirebaseUser(fbUser);
         await loadUserProfile(fbUser.uid);
       } else {
-        // Sign in anonymously
         try {
           await signInAnonymously(auth);
         } catch (e) {
-          console.error("Anonymous auth failed:", e);
+          console.error("Anonymous sign-in failed:", e);
           setIsLoading(false);
         }
       }
@@ -141,37 +164,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   async function loadUserProfile(uid: string) {
     try {
-      // Try cache first for fast startup
+      // Fast path: use cached profile if UID matches
       const cached = await AsyncStorage.getItem("userProfile");
       if (cached) {
-        const profile = JSON.parse(cached);
+        const profile = JSON.parse(cached) as User;
         if (profile.id === uid) {
           setCurrentUserState(profile);
           setHasProfile(true);
           setIsLoading(false);
-          await fetchUserGroups(uid);
+          fetchUserGroups(uid);
           return;
         }
       }
-      // Fetch from Firestore
-      const userDoc = await getDoc(doc(db, "users", uid));
-      if (userDoc.exists()) {
-        const data = userDoc.data();
-        const profile: User = {
-          id: uid,
-          name: data.name,
-          username: data.username,
-          avatar: "",
-        };
+      // Slow path: load from Firestore
+      const userSnap = await getDoc(doc(db, "users", uid));
+      if (userSnap.exists()) {
+        const data = userSnap.data();
+        const profile: User = { id: uid, name: data.name, username: data.username, avatar: "" };
         setCurrentUserState(profile);
         setHasProfile(true);
         await AsyncStorage.setItem("userProfile", JSON.stringify(profile));
-        await fetchUserGroups(uid);
+        fetchUserGroups(uid);
       } else {
         setHasProfile(false);
       }
     } catch (e) {
-      console.error("Error loading profile:", e);
+      console.error("Error loading user profile:", e);
+      setHasProfile(false);
     } finally {
       setIsLoading(false);
     }
@@ -179,115 +198,142 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   async function fetchUserGroups(uid: string) {
     try {
-      const q = query(collectionGroup(db, "members"), where("userId", "==", uid));
+      // Query the members collection group to find all groups this user belongs to
+      const q = query(
+        collectionGroup(db, "members"),
+        where("userId", "==", uid)
+      );
       const snap = await getDocs(q);
-      const groupIds = [...new Set(snap.docs.map((d) => d.ref.parent.parent!.id))];
-      const groupPromises = groupIds.map((gid) => fetchGroupWithMembers(gid));
-      const results = await Promise.all(groupPromises);
+      const groupIds = [
+        ...new Set(snap.docs.map((d) => d.ref.parent.parent!.id)),
+      ];
+      const results = await Promise.all(
+        groupIds.map((gid) => fetchGroupWithMembers(gid))
+      );
       setGroups(results.filter(Boolean) as Group[]);
     } catch (e: any) {
-      // If collectionGroup index isn't ready yet, log a helpful message
-      if (e?.message?.includes("index")) {
+      // If the collectionGroup index isn't deployed yet, Firestore returns a link
+      // to create it. Log a helpful message so the developer can act on it.
+      if (e?.message?.includes("index") || e?.code === "failed-precondition") {
         console.warn(
-          "Firestore collectionGroup index not ready. Please create it in the Firebase console.\n" +
-          "Go to: Firestore → Indexes → Add index: Collection=members, Field=userId (Ascending), Scope=Collection group"
+          "[HourSnap] Firestore collectionGroup index missing.\n" +
+            "Create it at: Firebase Console → Firestore → Indexes → Add composite index:\n" +
+            "  Collection ID: members | Field: userId (Ascending) | Scope: Collection group"
         );
       } else {
-        console.error("Error fetching groups:", e);
+        console.error("Error fetching user groups:", e);
       }
     }
   }
 
   const setCurrentUser = useCallback(async (name: string, username: string) => {
     const uid = auth.currentUser?.uid;
-    if (!uid) throw new Error("Not authenticated");
+    if (!uid) throw new Error("Not authenticated — please try again.");
     const profile: User = { id: uid, name, username, avatar: "" };
+    // Persist to Firestore
     await setDoc(doc(db, "users", uid), {
       name,
       username,
       createdAt: serverTimestamp(),
     });
+    // Cache locally for fast startup
     await AsyncStorage.setItem("userProfile", JSON.stringify(profile));
     setCurrentUserState(profile);
     setHasProfile(true);
+    await fetchUserGroups(uid);
   }, []);
 
   const refreshGroups = useCallback(async () => {
     const uid = auth.currentUser?.uid;
-    if (!uid) return;
-    await fetchUserGroups(uid);
+    if (uid) await fetchUserGroups(uid);
   }, []);
 
-  const createGroup = useCallback(async (name: string): Promise<Group> => {
-    const uid = auth.currentUser?.uid;
-    if (!uid || !currentUser) throw new Error("Not authenticated");
+  const createGroup = useCallback(
+    async (name: string): Promise<Group> => {
+      const uid = auth.currentUser?.uid;
+      if (!uid || !currentUser) throw new Error("Not authenticated");
 
-    let code = generateCode();
-    // Ensure unique code
-    let codeSnap = await getDocs(query(collection(db, "groups"), where("code", "==", code)));
-    while (!codeSnap.empty) {
-      code = generateCode();
-      codeSnap = await getDocs(query(collection(db, "groups"), where("code", "==", code)));
-    }
+      // Generate a unique 6-char code
+      let code = generateCode();
+      let codeCheck = await getDocs(
+        query(collection(db, "groups"), where("code", "==", code))
+      );
+      while (!codeCheck.empty) {
+        code = generateCode();
+        codeCheck = await getDocs(
+          query(collection(db, "groups"), where("code", "==", code))
+        );
+      }
 
-    const groupRef = doc(collection(db, "groups"));
-    await setDoc(groupRef, {
-      name,
-      code,
-      createdBy: uid,
-      createdAt: serverTimestamp(),
-    });
+      // Create the group document
+      const groupRef = doc(collection(db, "groups"));
+      await setDoc(groupRef, {
+        name,
+        code,
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+      });
 
-    // Add creator as member
-    await setDoc(doc(db, "groups", groupRef.id, "members", uid), {
-      userId: uid,
-      name: currentUser.name,
-      username: currentUser.username,
-      joinedAt: serverTimestamp(),
-    });
+      // Add creator as a member
+      await setDoc(doc(db, "groups", groupRef.id, "members", uid), {
+        userId: uid,
+        name: currentUser.name,
+        username: currentUser.username,
+        joinedAt: serverTimestamp(),
+      });
 
-    const group: Group = {
-      id: groupRef.id,
-      name,
-      code,
-      createdBy: uid,
-      createdAt: new Date().toISOString(),
-      members: [{ id: uid, name: currentUser.name, username: currentUser.username }],
-    };
+      const group: Group = {
+        id: groupRef.id,
+        name,
+        code,
+        createdBy: uid,
+        createdAt: new Date().toISOString(),
+        members: [{ id: uid, name: currentUser.name, username: currentUser.username }],
+      };
 
-    setGroups((prev) => [...prev, group]);
-    return group;
-  }, [currentUser]);
+      setGroups((prev) => [...prev, group]);
+      return group;
+    },
+    [currentUser]
+  );
 
-  const joinGroup = useCallback(async (code: string): Promise<Group> => {
-    const uid = auth.currentUser?.uid;
-    if (!uid || !currentUser) throw new Error("Not authenticated");
+  const joinGroup = useCallback(
+    async (code: string): Promise<Group> => {
+      const uid = auth.currentUser?.uid;
+      if (!uid || !currentUser) throw new Error("Not authenticated");
 
-    const q = query(collection(db, "groups"), where("code", "==", code.toUpperCase()));
-    const snap = await getDocs(q);
-    if (snap.empty) throw new Error("Group not found. Check the code and try again.");
+      const q = query(
+        collection(db, "groups"),
+        where("code", "==", code.toUpperCase().trim())
+      );
+      const snap = await getDocs(q);
+      if (snap.empty) {
+        throw new Error("Group not found. Check the code and try again.");
+      }
 
-    const groupDoc = snap.docs[0];
-    const groupId = groupDoc.id;
+      const groupId = snap.docs[0].id;
 
-    // Add user as member (idempotent)
-    await setDoc(doc(db, "groups", groupId, "members", uid), {
-      userId: uid,
-      name: currentUser.name,
-      username: currentUser.username,
-      joinedAt: serverTimestamp(),
-    });
+      // Upsert membership (safe to call multiple times)
+      await setDoc(doc(db, "groups", groupId, "members", uid), {
+        userId: uid,
+        name: currentUser.name,
+        username: currentUser.username,
+        joinedAt: serverTimestamp(),
+      });
 
-    const group = await fetchGroupWithMembers(groupId);
-    if (!group) throw new Error("Failed to load group");
+      const group = await fetchGroupWithMembers(groupId);
+      if (!group) throw new Error("Failed to load group after joining.");
 
-    setGroups((prev) => {
-      const exists = prev.find((g) => g.id === groupId);
-      if (exists) return prev.map((g) => (g.id === groupId ? group : g));
-      return [...prev, group];
-    });
-    return group;
-  }, [currentUser]);
+      setGroups((prev) => {
+        const exists = prev.find((g) => g.id === groupId);
+        return exists
+          ? prev.map((g) => (g.id === groupId ? group : g))
+          : [...prev, group];
+      });
+      return group;
+    },
+    [currentUser]
+  );
 
   const leaveGroup = useCallback((groupId: string) => {
     setGroups((prev) => prev.filter((g) => g.id !== groupId));
@@ -297,13 +343,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (groupId: string, imageData: string, caption?: string) => {
       const uid = auth.currentUser?.uid;
       if (!uid || !currentUser) throw new Error("Not authenticated");
-      const now = new Date();
       await addDoc(collection(db, "groups", groupId, "snaps"), {
         userId: uid,
         userName: currentUser.name,
         imageData,
         caption: caption ?? null,
-        hour: now.getHours(),
+        hour: new Date().getHours(),
         createdAt: serverTimestamp(),
       });
     },
